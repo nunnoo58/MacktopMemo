@@ -11,9 +11,9 @@ A macOS memo app that sticks notes to your desktop. Notes stay below other app w
 - This app is not registered with the Apple Developer Program and is not notarized by Apple. On other Macs, macOS may block it and show a warning the first time it is opened. See [First launch](#2-first-launch).
 - The app's interface is in Korean only.
 
-## Latest version: v1.0.0
+## Latest version: v1.0.1
 
-- First release
+- Changed the delete confirmation and settings window messages to polite Korean
 
 For earlier changes see [CHANGELOG.en.md](CHANGELOG.en.md). The app is available from the [latest release](https://github.com/nunnoo58/MacktopMemo/releases/latest).
 

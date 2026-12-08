@@ -10,9 +10,9 @@
 - 테스트 완료: MacBook Pro 14 (M5, macOS 27.2)
 - Apple 개발자 프로그램에 등록하지 않아 Apple의 인증(공증)을 받지 않은 앱입니다. 그래서 다른 Mac에서 처음 실행하면 macOS가 실행을 막고 경고를 띄울 수 있습니다. [처음 실행](#2-처음-실행)을 참고해 주세요.
 
-## 최신 버전: v1.0.0
+## 최신 버전: v1.0.1
 
-- 첫 릴리스
+- 메모 삭제 확인 창과 설정 창의 안내 문구를 경어로 변경
 
 이전 버전의 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 앱은 [최신 릴리스](https://github.com/nunnoo58/MacktopMemo/releases/latest)에서 볼 수 있습니다.
 
