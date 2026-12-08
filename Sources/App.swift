@@ -132,7 +132,7 @@ final class SettingsWindowController: NSObject {
         loginCheck = NSButton(checkboxWithTitle: "로그인 시 자동 실행", target: nil, action: nil)
         loginCheck.frame = NSRect(x: 20, y: 126, width: 320, height: 22)
 
-        approvalNote = NSTextField(labelWithString: "시스템 설정의 로그인 항목에서 허용해야 켜짐")
+        approvalNote = NSTextField(labelWithString: "시스템 설정의 로그인 항목에서 허용해야 켜집니다.")
         approvalNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         approvalNote.textColor = .secondaryLabelColor
         approvalNote.frame = NSRect(x: 40, y: 104, width: 300, height: 16)

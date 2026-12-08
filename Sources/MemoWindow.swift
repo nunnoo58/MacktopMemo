@@ -566,8 +566,8 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         if !memo.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             NSApp.activate()
             let alert = NSAlert()
-            alert.messageText = "이 메모를 삭제할까?"
-            alert.informativeText = "삭제한 메모는 되돌릴 수 없음"
+            alert.messageText = "이 메모를 삭제할까요?"
+            alert.informativeText = "삭제한 메모는 되돌릴 수 없습니다."
             alert.addButton(withTitle: "삭제").hasDestructiveAction = true
             alert.addButton(withTitle: "취소")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
