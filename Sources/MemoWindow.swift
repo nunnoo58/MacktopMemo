@@ -246,6 +246,14 @@ final class MemoTextView: NSTextView {
         if event.modifierFlags.contains(.control) { controller?.showMenu(event) } else { super.mouseDown(with: event) }
     }
 
+    // 하단 정렬이면 글이 메모보다 짧을 때 아래쪽에 붙이고 남는 공간을 위에 둔다
+    override var textContainerOrigin: NSPoint {
+        guard controller?.memo.bottomAligned ?? true, let lm = layoutManager, let tc = textContainer else {
+            return super.textContainerOrigin
+        }
+        return NSPoint(x: 0, y: max(0, bounds.height - lm.usedRect(for: tc).height))
+    }
+
     // 글꼴은 선택 영역이 아니라 메모 전체에 적용한다
     override func changeFont(_ sender: Any?) { controller?.changeFont(sender) }
     func validModesForFontPanel(_ fontPanel: NSFontPanel) -> NSFontPanel.ModeMask {
@@ -274,6 +282,7 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
     private weak var app: AppDelegate?
     private let background: MemoBackgroundView
     private let textView: MemoTextView
+    private let scroll: NSScrollView
     private var bgLabel: NSTextField?
     private var textLabel: NSTextField?
 
@@ -284,13 +293,14 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         window = MemoWindow(contentRect: memo.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         background = MemoBackgroundView(frame: NSRect(origin: .zero, size: size))
 
-        let scroll = NSScrollView(frame: NSRect(x: 12, y: 12, width: size.width - 24, height: size.height - 34))
+        let scroll = NSScrollView(frame: NSRect(x: 12, y: 12, width: size.width - 24, height: size.height - 24))   // placeTextArea가 다시 잡음
         scroll.autoresizingMask = [.width, .height]
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
+        self.scroll = scroll
 
         let content = scroll.contentSize
         textView = MemoTextView(frame: NSRect(origin: .zero, size: content))
@@ -302,6 +312,7 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         textView.textContainer?.containerSize = NSSize(width: content.width, height: .greatestFiniteMagnitude)
         textView.textContainer?.widthTracksTextView = true
         textView.textContainerInset = .zero
+        textView.textContainer?.lineFragmentPadding = 0
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
@@ -326,7 +337,8 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         window.backgroundColor = .clear
         window.hasShadow = false        // 창 그림자는 검은 외곽선을 함께 그린다
         window.ignoresMouseEvents = false   // 완전히 투명해도 클릭을 받는다
-        window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        // 바탕화면 위젯(아이콘 층 +2) 바로 위. 다른 앱 창보다는 아래
+        window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 3)
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
 
         applyStyle()
@@ -353,6 +365,43 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
             storage.addAttribute(.shadow, value: shadow, range: NSRange(location: 0, length: storage.length))
         }
         textView.typingAttributes = [.font: font, .foregroundColor: memo.textColor.color, .shadow: shadow]
+        placeTextArea()
+        layoutText()
+    }
+
+    /// 글자 모양과 메모 가장자리 사이를 상하좌우 12pt로 맞춘다. 줄 높이 안에서 글자 위아래로 남는 공간과
+    /// 글자 왼쪽 여백만큼 글 영역을 바깥으로 넓힌다. 글꼴이 바뀔 때 다시 잰다
+    private func placeTextArea() {
+        let margin: CGFloat = 12
+        let font = memo.font
+        // 한글은 시스템 글꼴에 없으므로 실제로 그리는 글꼴에서 "가"의 모양을 잰다
+        let drawn = CTFontCreateForString(font as CTFont, "가" as CFString, CFRange(location: 0, length: 1))
+        var ch: UniChar = 0xAC00
+        var glyph: CGGlyph = 0
+        var ink = CGRect.zero
+        if CTFontGetGlyphsForCharacters(drawn, &ch, &glyph, 1) {
+            ink = CTFontGetBoundingRectsForGlyphs(drawn, .horizontal, &glyph, nil, 1)
+        }
+        var top: CGFloat = 0, bottom: CGFloat = 0, left: CGFloat = 0
+        if let lm = textView.layoutManager, !ink.isEmpty {
+            let lineHeight = lm.defaultLineHeight(for: font)
+            let baseline = lm.defaultBaselineOffset(for: font)
+            top = max(0, baseline - ink.maxY)
+            bottom = max(0, lineHeight - baseline + ink.minY)
+            left = max(0, ink.minX)
+        }
+        let b = background.bounds
+        scroll.frame = NSRect(x: margin - left, y: margin - bottom,
+                              width: b.width - 2 * margin + left,
+                              height: b.height - 2 * margin + top + bottom)
+    }
+
+    /// 글 영역을 메모 크기에 맞추고 정렬 위치를 다시 잡는다. 글이 넘치면 메모 안에서 스크롤한다
+    private func layoutText() {
+        textView.minSize.height = scroll.contentSize.height
+        textView.sizeToFit()
+        textView.invalidateTextContainerOrigin()
+        textView.needsDisplay = true
     }
 
     private func applyLock() {
@@ -394,10 +443,12 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         menu.addItem(textPresetsItem())
         menu.addItem(alphaSlidersItem())
         _ = add("글꼴…", #selector(pickFont))
+        menu.addItem(toggleItem("하단 정렬", on: memo.bottomAligned) { [weak self] in self?.toggleBottomAligned() })
         menu.addItem(.separator())
         menu.addItem(toggleItem("위치 고정", on: memo.positionLocked) { [weak self] in self?.togglePositionLock() })
         menu.addItem(toggleItem("편집 방지", on: memo.editLocked) { [weak self] in self?.toggleEditLock() })
         _ = add("메모 삭제", #selector(deleteMemo))
+        menu.addItem(trashItem())
         menu.addItem(.separator())
         _ = add("설정…", #selector(AppDelegate.showSettings(_:)), target: app)
         _ = add("종료", #selector(NSApplication.terminate(_:)), target: NSApp)
@@ -557,22 +608,66 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
         applyLock(); save()
     }
 
+    private func toggleBottomAligned() {
+        memo.bottomAligned.toggle()
+        applyStyle(); save()
+    }
+
     @objc private func toggleEditLock() {
         memo.editLocked.toggle()
         applyLock(); save()
     }
 
-    @objc private func deleteMemo() {
-        if !memo.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            NSApp.activate()
-            let alert = NSAlert()
-            alert.messageText = "이 메모를 삭제할까요?"
-            alert.informativeText = "삭제한 메모는 되돌릴 수 없습니다."
-            alert.addButton(withTitle: "삭제").hasDestructiveAction = true
-            alert.addButton(withTitle: "취소")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+    /// 확인 없이 휴지통으로 옮긴다
+    @objc private func deleteMemo() { app?.remove(self) }
+
+    /// 휴지통 하위 메뉴: 지운 메모(첫 줄, 남은 날 수)를 누르면 복원, 맨 아래 휴지통 비우기. 비어 있으면 흐리게
+    private func trashItem() -> NSMenuItem {
+        let item = NSMenuItem(title: "휴지통", action: nil, keyEquivalent: "")
+        guard let app else { return item }
+        app.purgeTrash()
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for t in app.trash {
+            let i = NSMenuItem(title: trashTitle(t.memo.text), action: #selector(restoreMemo(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = t.memo.id
+            i.subtitle = "\(app.daysLeft(t))일 남음"
+            submenu.addItem(i)
         }
-        app?.remove(self)
+        submenu.addItem(.separator())
+        let empty = NSMenuItem(title: "휴지통 비우기", action: #selector(emptyTrash), keyEquivalent: "")
+        empty.target = self
+        submenu.addItem(empty)
+        item.submenu = submenu
+        item.isEnabled = !app.trash.isEmpty
+        return item
+    }
+
+    /// 내용의 첫 줄을 30자까지. 내용이 없으면 "빈 메모"
+    private func trashTitle(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+        if line.isEmpty { return "빈 메모" }
+        return line.count > 30 ? line.prefix(30) + "…" : line
+    }
+
+    @objc private func restoreMemo(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        app?.restore(id)
+    }
+
+    @objc private func emptyTrash() {
+        guard let app else { return }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "휴지통을 비울까요?"
+        alert.informativeText = "휴지통의 메모 \(app.trash.count)개가 영구적으로 삭제됩니다. 이 동작은 되돌릴 수 없습니다."
+        alert.addButton(withTitle: "휴지통 비우기").hasDestructiveAction = true
+        alert.addButton(withTitle: "취소")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        app.emptyTrash()
     }
 
     // MARK: 저장
@@ -582,10 +677,12 @@ final class MemoController: NSObject, NSWindowDelegate, NSTextViewDelegate, NSMe
     }
 
     func windowDidResize(_ notification: Notification) {
-        memo.frame = window.frame; save()
+        memo.frame = window.frame
+        layoutText(); save()
     }
 
     func textDidChange(_ notification: Notification) {
-        memo.text = textView.string; save()
+        memo.text = textView.string
+        layoutText(); save()
     }
 }

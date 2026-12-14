@@ -50,6 +50,7 @@ struct Memo: Codable {
     var fontSize: Double = 15
     var positionLocked = false   // 이동·크기 조절 막음
     var editLocked = false       // 글 수정 막음
+    var bottomAligned = true     // 글이 메모보다 짧으면 아래쪽에 붙임. 끄면 위쪽
 
     var font: NSFont {
         (fontName.isEmpty ? nil : NSFont(name: fontName, size: fontSize)) ?? .systemFont(ofSize: fontSize)
@@ -73,28 +74,37 @@ extension Memo {
             .decodeIfPresent(Bool.self, forKey: .locked) ?? false
         positionLocked = try c.decodeIfPresent(Bool.self, forKey: .positionLocked) ?? legacy
         editLocked = try c.decodeIfPresent(Bool.self, forKey: .editLocked) ?? legacy
+        bottomAligned = try c.decodeIfPresent(Bool.self, forKey: .bottomAligned) ?? true
     }
 }
 
+/// 휴지통에 들어간 메모와 삭제한 때
+struct TrashedMemo: Codable {
+    var memo: Memo
+    var deletedAt: Date
+}
+
+/// Application Support/MacktopMemo 안의 JSON 파일 하나에 목록을 저장한다
 @MainActor
-final class MemoStore {
+final class JSONStore<Item: Codable> {
     private let url: URL
     private var pending: DispatchWorkItem?
-    var provider: () -> [Memo] = { [] }
+    var provider: () -> [Item] = { [] }
 
-    init() {
+    init(fileName: String) {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MacktopMemo")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        url = dir.appendingPathComponent("memos.json")
+        url = dir.appendingPathComponent(fileName)
     }
 
-    func load() -> [Memo] {
+    func load() -> [Item] {
         guard let data = try? Data(contentsOf: url) else { return [] }
-        if let memos = try? JSONDecoder().decode([Memo].self, from: data) { return memos }
+        if let items = try? JSONDecoder().decode([Item].self, from: data) { return items }
         // 읽지 못한 파일은 덮어쓰지 않도록 옆으로 옮겨 둔다
+        let name = url.deletingPathExtension().lastPathComponent
         let backup = url.deletingLastPathComponent()
-            .appendingPathComponent("memos-unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            .appendingPathComponent("\(name)-unreadable-\(Int(Date().timeIntervalSince1970)).json")
         try? FileManager.default.moveItem(at: url, to: backup)
         return []
     }

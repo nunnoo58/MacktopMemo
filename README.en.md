@@ -4,16 +4,20 @@
 
 > This app was built with Claude, Anthropic's AI assistant. The code, build, and documentation were done together with Claude.
 
-A macOS memo app that sticks notes to your desktop. Notes stay below other app windows and above desktop icons, and appear on every desktop (Space). You change settings by right-clicking a note.
+A macOS memo app that sticks notes to your desktop. Notes stay below other app windows and above desktop icons and widgets, and appear on every desktop (Space). You change settings by right-clicking a note.
 
 - Requires macOS 15 or later.
 - Tested on: MacBook Pro 14 (M5, macOS 27.2)
 - This app is not registered with the Apple Developer Program and is not notarized by Apple. On other Macs, macOS may block it and show a warning the first time it is opened. See [First launch](#2-first-launch).
 - The app's interface is in Korean only.
 
-## Latest version: v1.0.1
+## Latest version: v1.1.0
 
-- Changed the delete confirmation and settings window messages to polite Korean
+- Added a trash that keeps deleted notes for 7 days. Restore or empty it from the 휴지통 (Trash) item in the right-click menu
+- Changed deleting a note to move it to the trash without asking
+- Added a bottom alignment option that puts text at the bottom or top of the note
+- Changed notes so desktop widgets no longer cover them
+- Made the margin between the text and the note edges 12 pt on all sides
 
 For earlier changes see [CHANGELOG.en.md](CHANGELOG.en.md). The app is available from the [latest release](https://github.com/nunnoo58/MacktopMemo/releases/latest).
 
@@ -27,6 +31,7 @@ For earlier changes see [CHANGELOG.en.md](CHANGELOG.en.md). The app is available
 - Text shadow that looks like desktop file names
 - Lock position (no moving or resizing) and Prevent editing (no text changes)
 - Open at login, with automatic saving and restoring of each note's position, size, text, and style
+- A trash that keeps deleted notes for 7 days
 - No Dock icon and no menu bar icon
 
 ## Installation
@@ -80,16 +85,20 @@ The app adds itself to Login Items the first time it runs. You can turn this off
 | Opacity | Right-click a note → background opacity and text opacity sliders |
 | Font | Right-click a note → 글꼴… (Font) |
 | Text size | Click a note, then ⌘+ (⌘=) or ⌘- |
-| Move | Drag the top margin of a note |
+| Move | Drag the margin around the text of a note |
 | Resize | Drag any edge or corner of a note |
+| Bottom alignment | Right-click a note → 하단 정렬 (Bottom Alignment). On: text sits at the bottom. Off: at the top. On by default |
 | Lock position, Prevent editing | Right-click a note → 위치 고정 (Lock Position), 편집 방지 (Prevent Editing). A ✓ shows when on |
-| Delete note | Right-click a note → 메모 삭제 (Delete Note). Asks first if the note has text |
+| Delete note | Right-click a note → 메모 삭제 (Delete Note). Moves it to the trash without asking |
+| Restore note | Right-click a note → 휴지통 (Trash) → pick a note. It returns to where it was |
+| Empty trash | Right-click a note → 휴지통 (Trash) → 휴지통 비우기 (Empty Trash) |
 | Settings | Right-click a note → 설정… (Settings), or open the app again while notes exist |
 | Quit | Right-click a note → 종료 (Quit) |
 
 - Lock position blocks moving and resizing. Prevent editing blocks text changes and the text size shortcuts. A note can still be deleted with either one on.
 - Colors and opacity are saved per note. New notes start with a yellow (hue 90°) background at 92% opacity.
-- Notes are saved in `~/Library/Application Support/MacktopMemo/memos.json`.
+- Deleted notes stay in the trash for 7 days, then are deleted for good. The trash menu shows the days left under each note.
+- Notes are saved in `~/Library/Application Support/MacktopMemo/memos.json`, and the trash in `trash.json` in the same folder.
 
 ## Known limitations
 
@@ -104,7 +113,7 @@ Results checked with v1.0.0 on a MacBook Pro 14 (M5, macOS 27.2). The right-clic
 
 ### Done
 
-- [x] Notes appear below other app windows, just above the desktop icons
+- [x] Notes appear below other app windows, above the desktop icons and widgets
 - [x] Reopening the app restores each note's position, size, text, and style
 - [x] On first run, the app in the Applications folder is added to Login Items
 - [x] The AutoFill item macOS adds to menus does not appear in the right-click menu

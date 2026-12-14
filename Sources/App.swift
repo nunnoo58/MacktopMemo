@@ -3,13 +3,20 @@ import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let store = MemoStore()
+    let store = JSONStore<Memo>(fileName: "memos.json")
+    private let trashStore = JSONStore<TrashedMemo>(fileName: "trash.json")
     private var controllers: [MemoController] = []
+    /// 휴지통. 최근에 지운 메모가 앞에 온다
+    private(set) var trash: [TrashedMemo] = []
+    static let trashDays = 7
     private lazy var settings = SettingsWindowController(app: self)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = makeMainMenu()
         store.provider = { [unowned self] in controllers.map(\.memo) }
+        trashStore.provider = { [unowned self] in trash }
+        trash = trashStore.load()
+        purgeTrash()
         for memo in store.load() { add(memo) }
         if controllers.isEmpty { newMemo(near: nil) }
 
@@ -35,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         store.saveNow()
+        trashStore.saveNow()
     }
 
     @discardableResult
@@ -70,7 +78,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSFontPanel.shared.orderOut(nil)
         c.window.close()
         controllers.removeAll { $0 === c }
+        trash.insert(TrashedMemo(memo: c.memo, deletedAt: Date()), at: 0)
         store.scheduleSave()
+        trashStore.scheduleSave()
+    }
+
+    /// 휴지통의 메모를 원래 자리에 되살린다
+    func restore(_ id: UUID) {
+        guard let i = trash.firstIndex(where: { $0.memo.id == id }) else { return }
+        add(trash.remove(at: i).memo).focusText()
+        store.scheduleSave()
+        trashStore.scheduleSave()
+    }
+
+    func emptyTrash() {
+        trash.removeAll()
+        trashStore.scheduleSave()
+    }
+
+    /// 보관 기간이 지난 메모를 영구 삭제한다
+    func purgeTrash() {
+        let count = trash.count
+        trash.removeAll { daysLeft($0) <= 0 }
+        if trash.count != count { trashStore.scheduleSave() }
+    }
+
+    /// 영구 삭제까지 남은 날 수(올림)
+    func daysLeft(_ t: TrashedMemo) -> Int {
+        let left = t.deletedAt.addingTimeInterval(Double(Self.trashDays) * 86400).timeIntervalSinceNow
+        return Int((left / 86400).rounded(.up))
     }
 
     @objc func showSettings(_ sender: Any?) { settings.show() }
